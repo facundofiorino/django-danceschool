@@ -5,10 +5,8 @@ from django.urls import reverse
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
-from dal import autocomplete
 from crispy_forms.helper import FormHelper
 from crispy_forms.layout import Layout, HTML, Hidden, Submit
-from dal import autocomplete
 
 from danceschool.core.models import Invoice
 from .models import PayAtDoorFormModel
