@@ -118,23 +118,6 @@ class DoorPaymentForm(CashPaymentMixin, forms.Form):
     )
 
     payerEmail = forms.EmailField(label=_('Payer Email Address'), required=False)
-    receivedBy = forms.ModelChoiceField(
-        queryset=User.objects.filter(Q(staffmember__isnull=False) | Q(is_staff=True)),
-        label=_('Payment received by:'),
-        required=True,
-        widget=autocomplete.ModelSelect2(
-            url='autocompleteUser',
-            attrs={
-                # This will set the input placeholder attribute:
-                'data-placeholder': _('Enter a user name'),
-                # This will set the yourlabs.Autocomplete.minimumCharacters
-                # options, the naming conversion is handled by jQuery
-                'data-autocomplete-minimum-characters': 2,
-                'data-widget-maximum-values': 4,
-                'class': 'modern-style',
-            }
-        )
-    )
 
     def __init__(self, *args, **kwargs):
         subUser = kwargs.pop('user', '')
@@ -152,12 +135,10 @@ class DoorPaymentForm(CashPaymentMixin, forms.Form):
             'amountPaid',
             'paymentMethod',
             'payerEmail',
-            'receivedBy',
             Submit('submit', _('Submit')),
         )
 
         kwargs.update(initial={
-            'receivedBy': subUser,
             'amountPaid': initialAmount
         })
 

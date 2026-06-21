@@ -55,7 +55,9 @@ class PayAtDoorView(FormView):
         subUser = form.cleaned_data.get('submissionUser')
         paymentMethod = form.cleaned_data.get('paymentMethod')
         payerEmail = form.cleaned_data.get('payerEmail')
-        receivedBy = form.cleaned_data.get('receivedBy')
+        # Default the collector to the submission user — the dedicated UI
+        # field was removed for the at-the-door simplification.
+        receivedBy = subUser
 
         if not invoice:
             return HttpResponseBadRequest("No invoice")

@@ -182,7 +182,6 @@ class PayAtDoorTest(DefaultSchoolTestCase):
             'amountPaid': invoice.total,
             'paymentMethod': ATTHEDOOR_PAYMENTMETHOD_CHOICES[0][0],
             'payerEmail': self.superuser.email,
-            'receivedBy': self.superuser.id,
         }
 
         response = self.client.post(reverse('doorPaymentHandler'), post_data, follow=True)
@@ -194,6 +193,13 @@ class PayAtDoorTest(DefaultSchoolTestCase):
         self.assertEqual(invoice.status, invoice.PaymentStatus.paid)
         self.assertEqual(invoice.outstandingBalance, 0)
         self.assertTrue(registration.final)
+
+        # The "Payment received by:" UI field was removed; collectedByUser
+        # must default to the submission user.
+        from danceschool.core.models import CashPaymentRecord
+        cash_record = CashPaymentRecord.objects.filter(invoice=invoice).first()
+        self.assertIsNotNone(cash_record)
+        self.assertEqual(cash_record.collectedByUser, self.superuser)
 
     # See note on test_payment_at_door above — same pre-existing v0.10 drift.
     @unittest.expectedFailure
