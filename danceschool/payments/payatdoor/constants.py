@@ -10,5 +10,6 @@ ATTHEDOOR_PAYMENTMETHOD_CHOICES = getattr(
     settings, 'ATTHEDOOR_PAYMENTMETHOD_CHOICES', [
         (_('Cash'), _('Cash')),
         (_('Check'), _('Check')),
+        (_('Credit Card'), _('Credit Card')),
     ]
 )

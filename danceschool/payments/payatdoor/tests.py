@@ -300,3 +300,13 @@ class PayAtDoorTest(DefaultSchoolTestCase):
         self.assertEqual(invoice.status, invoice.PaymentStatus.unpaid)
         self.assertEqual(invoice.outstandingBalance, s.getBasePrice())
         self.assertTrue(registration.final)
+
+    def test_door_payment_dropdown_includes_credit_card(self):
+        '''
+        ATTHEDOOR_PAYMENTMETHOD_CHOICES must include 'Credit Card' so the
+        dropdown on the door payment form has the new option that triggers
+        the Square POS deep link.
+        '''
+        from .constants import ATTHEDOOR_PAYMENTMETHOD_CHOICES
+        labels = [str(c[1]) for c in ATTHEDOOR_PAYMENTMETHOD_CHOICES]
+        self.assertIn('Credit Card', labels)

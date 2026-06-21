@@ -39,8 +39,8 @@
 
     $(document).ready(function() {
         if (
-          regParams.autoSubmit == "True" && 
-          regParams.payAtDoor == "True" && 
+          regParams.autoSubmit == "True" &&
+          regParams.payAtDoor == "True" &&
           regParams.paymentMethod !== ""
         ) {
             $('.door-payment-section').not('#payatdoor-payment-form-card').addClass('d-none');
@@ -57,3 +57,86 @@
 
 </script>
 {% endaddtoblock %}
+
+{% if squarePosEnabled %}
+{% addtoblock "js" %}
+<script src="https://cdn.jsdelivr.net/npm/js-base64@3.7.8/base64.min.js"></script>
+{% endaddtoblock %}
+{% addtoblock "js" %}
+<script type="text/javascript">
+$(document).ready(function() {
+
+    function getMobileOperatingSystem() {
+        const userAgent = navigator.userAgent || navigator.vendor || window.opera;
+        if (/windows phone/i.test(userAgent)) { return "Windows Phone"; }
+        if (/android/i.test(userAgent)) { return "Android"; }
+        if (/iPad|iPhone|iPod/.test(userAgent) && !window.MSStream) { return "iOS"; }
+        return "unknown";
+    }
+
+    function buildSquarePosUrl() {
+        // Square uses cents; outstandingBalance is dollars.
+        const amount = Math.round(
+            parseFloat("{{ invoice.outstandingBalance|default:'0' }}") * 100
+        );
+        // Prefer payerEmail from the door form if the staff typed one in,
+        // otherwise fall back to the invoice email (set on the multi-name
+        // page from the first walk-in's email).
+        const payerEmailEl = document.getElementById('id_payerEmail');
+        const payerEmail = (payerEmailEl && payerEmailEl.value) || "{{ invoice.email|default:'' }}";
+
+        const metadata = {
+            {% if user.is_authenticated %}
+            userId: "{{ user.id }}",
+            {% endif %}
+            {% if invoice %}
+            invoice: "{{ invoice.id }}",
+            {% endif %}
+            sourceUrl: "{{ request.get_full_path }}",
+        };
+        if (payerEmail) { metadata.customerEmail = payerEmail; }
+
+        const os = getMobileOperatingSystem();
+        if (os === "Android") {
+            return "intent:#Intent;action=com.squareup.pos.action.CHARGE;package=com.squareup;" +
+                "S.com.squareup.pos.WEB_CALLBACK_URI={{ squareReturnUrl }};" +
+                "S.com.squareup.pos.CLIENT_ID={{ squareApplicationId }};" +
+                "S.com.squareup.pos.API_VERSION=v2.0;" +
+                "i.com.squareup.pos.TOTAL_AMOUNT=" + amount + ";" +
+                "S.com.squareup.pos.CURRENCY_CODE={{ currencyCode }};" +
+                "S.com.squareup.pos.TENDER_TYPES=com.squareup.pos.TENDER_CARD,com.squareup.pos.TENDER_CARD_ON_FILE;" +
+                "S.com.squareup.pos.REQUEST_METADATA=" + Base64.encode(JSON.stringify(metadata)) + ";end";
+        }
+        if (os === "iOS") {
+            const iosParams = {
+                "amount_money": { "amount": amount, "currency_code": "{{ currencyCode }}" },
+                "callback_url": "{{ squareReturnUrl }}",
+                "client_id": "{{ squareApplicationId }}",
+                "version": "1.3",
+                "notes": "Payment to {{ business_name }}",
+                "state": Base64.encode(JSON.stringify(metadata)),
+                "options": {
+                    "supported_tender_types": ["CREDIT_CARD","SQUARE_GIFT_CARD","CARD_ON_FILE"],
+                    "auto_return": true
+                }
+            };
+            return "square-commerce-v1://payment/create?data=" + encodeURIComponent(JSON.stringify(iosParams));
+        }
+        return null;
+    }
+
+    // When the dropdown changes to Credit Card, launch the Square POS app.
+    $('#id_paymentMethod').on('change', function() {
+        if ($(this).val() !== 'Credit Card') { return; }
+        const url = buildSquarePosUrl();
+        if (url) {
+            window.location = url;
+        }
+        // If url is null (desktop / unsupported OS), the dropdown stays
+        // on Credit Card and the staff can submit the form to record the
+        // payment manually, or change back to Cash/Check.
+    });
+});
+</script>
+{% endaddtoblock %}
+{% endif %}

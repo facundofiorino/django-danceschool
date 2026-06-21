@@ -63,6 +63,31 @@ class PayAtDoorFormPlugin(CMSPluginBase):
                 'autoSubmit': autoSubmit,
             })
 
+        # Square POS deep-link context. When the Square app is installed AND
+        # the user has handle_pos_payments permission AND SQUARE_APPLICATION_ID
+        # is set, the door checkout template will redirect to the Square POS
+        # app when the paymentMethod dropdown is changed to "Credit Card".
+        from django.conf import settings as django_settings
+        from django.apps import apps
+        square_installed = apps.is_installed('danceschool.payments.square')
+        user = context['request'].user if 'request' in context else None
+        has_pos_perm = bool(
+            user and user.is_authenticated and
+            user.has_perm('square.handle_pos_payments')
+        )
+        square_app_id = getattr(django_settings, 'SQUARE_APPLICATION_ID', '')
+        if square_installed and has_pos_perm and square_app_id:
+            from django.urls import reverse
+            context.update({
+                'squareApplicationId': square_app_id,
+                'squareReturnUrl': context['request'].build_absolute_uri(
+                    reverse('processSquarePointOfSale')
+                ),
+                'squarePosEnabled': True,
+            })
+        else:
+            context['squarePosEnabled'] = False
+
         context.update({
             'business_name': getConstant('contact__businessName'),
             'currencyCode': getConstant('general__currencyCode'),
