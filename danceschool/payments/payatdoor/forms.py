@@ -123,6 +123,7 @@ class DoorPaymentForm(CashPaymentMixin, forms.Form):
         subUser = kwargs.pop('user', '')
         invoiceId = kwargs.pop('invoice', None)
         initialAmount = kwargs.pop('initialAmount', None)
+        initialPayerEmail = kwargs.pop('payerEmail', '')
 
         self.helper = FormHelper()
         self.helper.form_method = 'post'
@@ -139,7 +140,8 @@ class DoorPaymentForm(CashPaymentMixin, forms.Form):
         )
 
         kwargs.update(initial={
-            'amountPaid': initialAmount
+            'amountPaid': initialAmount,
+            'payerEmail': initialPayerEmail,
         })
 
         super().__init__(*args, **kwargs)

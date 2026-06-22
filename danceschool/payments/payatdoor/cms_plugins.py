@@ -97,12 +97,16 @@ class PayAtDoorFormPlugin(CMSPluginBase):
         return context
 
     def get_cart_form(self, context, instance, *args, **kwargs):
-        invoice = str(getattr(context.get('invoice', None), 'id', ''))
+        invoice_obj = context.get('invoice', None)
+        invoice = str(getattr(invoice_obj, 'id', ''))
         user = getattr(context.get('user', None), 'id', '')
-        initialAmount = getattr(context.get('invoice', None), 'outstandingBalance', 0)
+        initialAmount = getattr(invoice_obj, 'outstandingBalance', 0)
+        payerEmail = getattr(invoice_obj, 'email', '') or ''
 
         return DoorPaymentForm(
-            user=user, invoice=invoice, initialAmount=round(initialAmount, 2)
+            user=user, invoice=invoice,
+            initialAmount=round(initialAmount, 2),
+            payerEmail=payerEmail,
         )
 
 

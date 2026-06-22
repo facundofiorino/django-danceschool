@@ -310,3 +310,28 @@ class PayAtDoorTest(DefaultSchoolTestCase):
         from .constants import ATTHEDOOR_PAYMENTMETHOD_CHOICES
         labels = [str(c[1]) for c in ATTHEDOOR_PAYMENTMETHOD_CHOICES]
         self.assertIn('Credit Card', labels)
+
+    def test_door_payment_form_prefills_payer_email_from_invoice(self):
+        '''
+        At door, the multi-name page sets invoice.email from the first row's
+        customer. The door payment form's payerEmail field must be initialised
+        from invoice.email so staff doesn't have to retype it.
+        '''
+        from danceschool.payments.payatdoor.forms import DoorPaymentForm
+        form = DoorPaymentForm(
+            user=self.superuser.id, invoice='123',
+            initialAmount=10.0, payerEmail='walkin@test.com',
+        )
+        self.assertEqual(form.initial.get('payerEmail'), 'walkin@test.com')
+
+    def test_door_payment_form_handles_empty_payer_email(self):
+        '''
+        If the multi-name page produced no email on the invoice, the door
+        payment form must not crash — it just leaves payerEmail blank.
+        '''
+        from danceschool.payments.payatdoor.forms import DoorPaymentForm
+        form = DoorPaymentForm(
+            user=self.superuser.id, invoice='123', initialAmount=10.0,
+        )
+        # Default kwarg, no payerEmail passed — initial should be ''.
+        self.assertEqual(form.initial.get('payerEmail'), '')
