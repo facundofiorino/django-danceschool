@@ -125,8 +125,31 @@ $(document).ready(function() {
         return null;
     }
 
-    // When the dropdown changes to Credit Card, launch the Square POS app.
+    // When the dropdown changes to Credit Card:
+    //   - launch the Square POS app via deep link
+    //   - hide the door-form Submit button so staff doesn't double-record
+    //     the payment (Square's callback handles the receipt side)
+    function toggleSubmitForCreditCard() {
+        const isCC = $('#id_paymentMethod').val() === 'Credit Card';
+        const submitEl = $('#payatdoor-payment-form .btn[type="submit"], #payatdoor-payment-form input[type="submit"]');
+        const noteEl = $('#payatdoor-credit-card-note');
+        if (isCC) {
+            submitEl.hide();
+            if (noteEl.length === 0) {
+                $('#payatdoor-payment-form').append(
+                    '<div id="payatdoor-credit-card-note" class="alert alert-info mt-3">' +
+                    '{% trans "Payment is processed in the Square app — wait for the receipt to confirm." %}' +
+                    '</div>'
+                );
+            }
+        } else {
+            submitEl.show();
+            noteEl.remove();
+        }
+    }
+
     $('#id_paymentMethod').on('change', function() {
+        toggleSubmitForCreditCard();
         if ($(this).val() !== 'Credit Card') { return; }
         const url = buildSquarePosUrl();
         if (url) {
@@ -136,6 +159,9 @@ $(document).ready(function() {
         // on Credit Card and the staff can submit the form to record the
         // payment manually, or change back to Cash/Check.
     });
+
+    // Run once on load in case Credit Card is pre-selected.
+    toggleSubmitForCreditCard();
 });
 </script>
 {% endaddtoblock %}
