@@ -335,3 +335,88 @@ class PayAtDoorTest(DefaultSchoolTestCase):
         )
         # Default kwarg, no payerEmail passed — initial should be ''.
         self.assertEqual(form.initial.get('payerEmail'), '')
+
+
+class SquarePOSPluginGatingTest(DefaultSchoolTestCase):
+    '''
+    Smoke for ``PayAtDoorFormPlugin.render`` Square POS gating. The plugin
+    must only set ``squarePosEnabled=True`` (which switches on the deep-link
+    JS in the template) when ALL three conditions hold:
+
+      1. ``danceschool.payments.square`` is in INSTALLED_APPS
+      2. The request user has ``square.handle_pos_payments``
+      3. ``settings.SQUARE_APPLICATION_ID`` is non-empty
+
+    Missing any one of these must yield ``squarePosEnabled=False`` and no
+    leakage of the Square context variables.
+    '''
+
+    def _render_plugin(self, user, square_app_id='TEST_APP_ID', square_installed=True):
+        from unittest.mock import patch
+        from django.test import RequestFactory, override_settings
+        from cms.models.pluginmodel import CMSPlugin
+        from danceschool.payments.payatdoor.cms_plugins import PayAtDoorFormPlugin
+
+        request = RequestFactory().get('/registration/summary/')
+        request.user = user
+
+        instance = CMSPlugin(plugin_type='PayAtDoorFormPlugin', language='en')
+        # Avoid hitting the CMS plugin DB lookup chain; render just builds context.
+        instance.id = 0
+
+        context = {'request': request, 'invoice': None, 'registration': None, 'user': user}
+
+        # ``apps`` is imported inside ``render`` (``from django.apps import apps``)
+        # so patch the real Django app registry's method directly.
+        with override_settings(SQUARE_APPLICATION_ID=square_app_id), \
+                patch(
+                    'django.apps.apps.is_installed',
+                    side_effect=lambda name: (
+                        square_installed if name == 'danceschool.payments.square'
+                        else True
+                    ),
+                ):
+            return PayAtDoorFormPlugin().render(context, instance, None)
+
+    def _user_with_pos_perm(self):
+        from django.contrib.auth.models import Permission
+        from django.contrib.contenttypes.models import ContentType
+        # square.handle_pos_payments lives on the SquarePaymentRecord model.
+        from danceschool.payments.square.models import SquarePaymentRecord
+        ct = ContentType.objects.get_for_model(SquarePaymentRecord)
+        perm, _ = Permission.objects.get_or_create(
+            codename='handle_pos_payments', content_type=ct,
+            defaults={'name': 'Can handle Square Point of Sale payments'},
+        )
+        self.superuser.user_permissions.add(perm)
+        # Bust the permission cache.
+        return type(self.superuser).objects.get(pk=self.superuser.pk)
+
+    def test_square_pos_enabled_when_all_conditions_met(self):
+        user = self._user_with_pos_perm()
+        ctx = self._render_plugin(user)
+        self.assertTrue(ctx.get('squarePosEnabled'))
+        self.assertEqual(ctx.get('squareApplicationId'), 'TEST_APP_ID')
+        self.assertIn('process_pointofsale', ctx.get('squareReturnUrl', ''))
+
+    def test_square_pos_disabled_without_permission(self):
+        # Superuser without the explicit perm — superusers DO get all perms via
+        # has_perm; use a plain user instead.
+        from django.contrib.auth.models import User
+        plain = User.objects.create_user(username='noperm', password='x')
+        ctx = self._render_plugin(plain)
+        self.assertFalse(ctx.get('squarePosEnabled'))
+        self.assertNotIn('squareApplicationId', ctx)
+        self.assertNotIn('squareReturnUrl', ctx)
+
+    def test_square_pos_disabled_without_application_id(self):
+        user = self._user_with_pos_perm()
+        ctx = self._render_plugin(user, square_app_id='')
+        self.assertFalse(ctx.get('squarePosEnabled'))
+        self.assertNotIn('squareApplicationId', ctx)
+
+    def test_square_pos_disabled_when_app_not_installed(self):
+        user = self._user_with_pos_perm()
+        ctx = self._render_plugin(user, square_installed=False)
+        self.assertFalse(ctx.get('squarePosEnabled'))
+        self.assertNotIn('squareApplicationId', ctx)
